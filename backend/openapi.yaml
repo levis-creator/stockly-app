@@ -1,0 +1,2426 @@
+openapi: 3.0.3
+info:
+  title: Stockly API
+  description: |
+    Comprehensive REST API for managing inventory, sales, supplies, and user operations in a multi-tenant retail management system.
+    
+    ## Features
+    - Multi-tenant architecture with automatic data isolation
+    - Role-based access control
+    - Real-time notifications
+    - File upload support
+    - Comprehensive audit logging
+    
+    ## Authentication
+    All protected endpoints require Bearer token authentication obtained through the login endpoint.
+  version: 1.0.0
+  contact:
+    name: Stockly API Support
+    email: api-support@stockly.com
+    url: https://docs.stockly.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.stockly.com/v1
+    description: Production server
+  - url: https://staging-api.stockly.com/v1
+    description: Staging server
+  - url: http://localhost:8000/api/v1
+    description: Local development server
+
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user and receive access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: '#/components/schemas/User'
+                      token:
+                        type: string
+                        example: 1|abc123def456...
+                  message:
+                    type: string
+                    example: Login successful
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: User logout
+      description: Invalidate current access token
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Logout successful
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get current user
+      description: Retrieve current authenticated user information
+      responses:
+        '200':
+          description: User information retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        allOf:
+                          - $ref: '#/components/schemas/User'
+                          - type: object
+                            properties:
+                              company:
+                                $ref: '#/components/schemas/Company'
+                              branch:
+                                $ref: '#/components/schemas/Branch'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /products:
+    get:
+      tags:
+        - Products
+      summary: List products
+      description: Retrieve paginated list of products
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: search
+          in: query
+          description: Search term for filtering products
+          required: false
+          schema:
+            type: string
+        - name: is_active
+          in: query
+          description: Filter by active status
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Products retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Products
+      summary: Create product
+      description: Create a new product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Product created successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /products/{id}:
+    get:
+      tags:
+        - Products
+      summary: Get product
+      description: Retrieve a specific product by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Product retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Product retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Products
+      summary: Update product
+      description: Update an existing product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Product updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Products
+      summary: Delete product
+      description: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Product deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Product deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /products/search:
+    get:
+      tags:
+        - Products
+      summary: Search products
+      description: Search products by query term
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search query
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Search results retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Search results retrieved successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /products/barcode/find:
+    get:
+      tags:
+        - Products
+      summary: Find product by barcode
+      description: Find a product using its barcode
+      parameters:
+        - name: barcode
+          in: query
+          required: true
+          description: Product barcode
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Product found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Product'
+                  message:
+                    type: string
+                    example: Product found
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /products/{product_id}/images:
+    post:
+      tags:
+        - Product Images
+      summary: Upload product image
+      description: Upload an image for a product
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Image file
+                is_main:
+                  type: boolean
+                  description: Set as main image
+                  default: false
+      responses:
+        '201':
+          description: Image uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProductImage'
+                  message:
+                    type: string
+                    example: Image uploaded successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /products/{product_id}/images/{image_id}:
+    delete:
+      tags:
+        - Product Images
+      summary: Delete product image
+      description: Delete a product image
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+        - name: image_id
+          in: path
+          required: true
+          description: Image UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Image deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Image deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /products/{product_id}/images/{image_id}/main:
+    put:
+      tags:
+        - Product Images
+      summary: Set main image
+      description: Set a product image as the main image
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Product UUID
+          schema:
+            type: string
+            format: uuid
+        - name: image_id
+          in: path
+          required: true
+          description: Image UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Main image updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Main image updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /sales:
+    get:
+      tags:
+        - Sales
+      summary: List sales
+      description: Retrieve paginated list of sales
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: status
+          in: query
+          description: Filter by sale status
+          required: false
+          schema:
+            type: string
+            enum: [pending, completed, cancelled]
+        - name: start_date
+          in: query
+          description: Filter from date
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: Filter to date
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Sales retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Sale'
+                  message:
+                    type: string
+                    example: Sales retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Sales
+      summary: Create sale
+      description: Create a new sale transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSaleRequest'
+      responses:
+        '201':
+          description: Sale created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Sale'
+                  message:
+                    type: string
+                    example: Sale created successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /sales/{id}:
+    get:
+      tags:
+        - Sales
+      summary: Get sale
+      description: Retrieve a specific sale by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sale UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Sale retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Sale'
+                  message:
+                    type: string
+                    example: Sale retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /sales/{id}/cancel:
+    post:
+      tags:
+        - Sales
+      summary: Cancel sale
+      description: Cancel a sale transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Sale UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Sale cancelled successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Sale'
+                  message:
+                    type: string
+                    example: Sale cancelled successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /sales/date-range:
+    get:
+      tags:
+        - Sales
+      summary: Get sales by date range
+      description: Retrieve sales within a specific date range
+      parameters:
+        - name: start_date
+          in: query
+          required: true
+          description: Start date
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          required: true
+          description: End date
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Sales retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Sale'
+                  message:
+                    type: string
+                    example: Sales retrieved successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /supplies:
+    get:
+      tags:
+        - Supplies
+      summary: List supplies
+      description: Retrieve paginated list of supplies
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        '200':
+          description: Supplies retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Supply'
+                  message:
+                    type: string
+                    example: Supplies retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+    post:
+      tags:
+        - Supplies
+      summary: Create supply
+      description: Create a new supply record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupplyRequest'
+      responses:
+        '201':
+          description: Supply created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Supply'
+                  message:
+                    type: string
+                    example: Supply created successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /supplies/{id}:
+    get:
+      tags:
+        - Supplies
+      summary: Get supply
+      description: Retrieve a specific supply by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Supply UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Supply retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Supply'
+                  message:
+                    type: string
+                    example: Supply retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Supplies
+      summary: Update supply
+      description: Update an existing supply
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Supply UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSupplyRequest'
+      responses:
+        '200':
+          description: Supply updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Supply'
+                  message:
+                    type: string
+                    example: Supply updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Supplies
+      summary: Delete supply
+      description: Delete a supply
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Supply UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Supply deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Supply deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /supplies/search:
+    get:
+      tags:
+        - Supplies
+      summary: Search supplies
+      description: Search supplies by query term
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search query
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Search results retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Supply'
+                  message:
+                    type: string
+                    example: Search results retrieved successfully
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /branches:
+    get:
+      tags:
+        - Branches
+      summary: List branches
+      description: Retrieve list of branches
+      responses:
+        '200':
+          description: Branches retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Branch'
+                  message:
+                    type: string
+                    example: Branches retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /notifications:
+    get:
+      tags:
+        - Notifications
+      summary: List notifications
+      description: Retrieve paginated list of notifications
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          description: Items per page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: unread_only
+          in: query
+          description: Show only unread notifications
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Notifications retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  message:
+                    type: string
+                    example: Notifications retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /notifications/unread:
+    get:
+      tags:
+        - Notifications
+      summary: Get unread notifications
+      description: Retrieve unread notifications
+      responses:
+        '200':
+          description: Unread notifications retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  message:
+                    type: string
+                    example: Unread notifications retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /notifications/{id}/read:
+    put:
+      tags:
+        - Notifications
+      summary: Mark notification as read
+      description: Mark a notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Notification UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      is_read:
+                        type: boolean
+                        example: true
+                      read_at:
+                        type: string
+                        format: date-time
+                  message:
+                    type: string
+                    example: Notification marked as read
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /profile:
+    get:
+      tags:
+        - Profile
+      summary: Get profile
+      description: Retrieve current user profile
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                  message:
+                    type: string
+                    example: Profile retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    put:
+      tags:
+        - Profile
+      summary: Update profile
+      description: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                  message:
+                    type: string
+                    example: Profile updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /profile/change-password:
+    post:
+      tags:
+        - Profile
+      summary: Change password
+      description: Change user password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Password changed successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /profile/avatar:
+    post:
+      tags:
+        - Profile
+      summary: Upload avatar
+      description: Upload user avatar
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - avatar
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: Avatar image file
+      responses:
+        '200':
+          description: Avatar uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      avatar_url:
+                        type: string
+                        example: https://api.stockly.com/storage/avatars/user123.jpg
+                  message:
+                    type: string
+                    example: Avatar uploaded successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Profile
+      summary: Delete avatar
+      description: Delete user avatar
+      responses:
+        '200':
+          description: Avatar deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Avatar deleted successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /profile/preferences:
+    get:
+      tags:
+        - Profile
+      summary: Get preferences
+      description: Retrieve user preferences
+      responses:
+        '200':
+          description: Preferences retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Preferences'
+                  message:
+                    type: string
+                    example: Preferences retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    put:
+      tags:
+        - Profile
+      summary: Update preferences
+      description: Update user preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePreferencesRequest'
+      responses:
+        '200':
+          description: Preferences updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Preferences'
+                  message:
+                    type: string
+                    example: Preferences updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /settings:
+    get:
+      tags:
+        - Settings
+      summary: List settings
+      description: Retrieve user settings
+      responses:
+        '200':
+          description: Settings retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Setting'
+                  message:
+                    type: string
+                    example: Settings retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    put:
+      tags:
+        - Settings
+      summary: Update settings
+      description: Update multiple settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              example:
+                theme: dark
+                language: en
+                notifications: true
+      responses:
+        '200':
+          description: Settings updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Setting'
+                  message:
+                    type: string
+                    example: Settings updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Settings
+      summary: Reset all settings
+      description: Reset all settings to defaults
+      responses:
+        '200':
+          description: All settings reset to defaults
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: All settings reset to defaults
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /settings/available:
+    get:
+      tags:
+        - Settings
+      summary: Get available settings
+      description: Retrieve available settings configuration
+      responses:
+        '200':
+          description: Available settings retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AvailableSetting'
+                  message:
+                    type: string
+                    example: Available settings retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /settings/{key}:
+    get:
+      tags:
+        - Settings
+      summary: Get setting
+      description: Retrieve a specific setting
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Setting key
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Setting retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Setting'
+                  message:
+                    type: string
+                    example: Setting retrieved successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - Settings
+      summary: Update setting
+      description: Update a specific setting
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Setting key
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - value
+              properties:
+                value:
+                  oneOf:
+                    - type: string
+                    - type: number
+                    - type: boolean
+                    - type: object
+      responses:
+        '200':
+          description: Setting updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Setting'
+                  message:
+                    type: string
+                    example: Setting updated successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Settings
+      summary: Reset setting
+      description: Reset a setting to its default value
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Setting key
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Setting reset to default
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Setting reset to default
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+        role:
+          type: string
+          example: manager
+        company_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174001
+        branch_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174002
+
+    Company:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174001
+        name:
+          type: string
+          example: Acme Corporation
+        logo_url:
+          type: string
+          example: https://api.stockly.com/storage/logos/acme.png
+
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174002
+        name:
+          type: string
+          example: Downtown Branch
+        location:
+          type: string
+          example: 123 Main St, Downtown
+        contact_phone:
+          type: string
+          example: +1-555-0123
+        contact_email:
+          type: string
+          format: email
+          example: downtown@acme.com
+        is_active:
+          type: boolean
+          example: true
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174003
+        sku:
+          type: string
+          example: PROD-001
+        barcode:
+          type: string
+          example: 1234567890123
+        barcode_type:
+          type: string
+          enum: [Code128, EAN13, QR]
+          example: EAN13
+        name:
+          type: string
+          example: Premium Widget
+        description:
+          type: string
+          example: High-quality widget for professional use
+        unit:
+          type: string
+          example: piece
+        is_active:
+          type: boolean
+          example: true
+        tax_category:
+          $ref: '#/components/schemas/TaxCategory'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        current_price:
+          $ref: '#/components/schemas/ProductPrice'
+        stock:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductStock'
+        created_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+        updated_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    TaxCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174004
+        code:
+          type: string
+          example: VAT_STANDARD
+        rate_percent:
+          type: number
+          format: float
+          example: 15.0
+        description:
+          type: string
+          example: Standard VAT rate
+
+    ProductImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174005
+        url:
+          type: string
+          example: https://api.stockly.com/storage/products/image123.jpg
+        is_main:
+          type: boolean
+          example: true
+
+    ProductPrice:
+      type: object
+      properties:
+        selling_price:
+          type: number
+          format: decimal
+          example: 99.99
+        cost_price:
+          type: number
+          format: decimal
+          example: 75.00
+        effective_from:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    ProductStock:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174002
+        qty_on_hand:
+          type: number
+          format: decimal
+          example: 50
+        qty_reserved:
+          type: number
+          format: decimal
+          example: 5
+        available_qty:
+          type: number
+          format: decimal
+          example: 45
+        average_cost:
+          type: number
+          format: decimal
+          example: 75.00
+
+    Sale:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174006
+        total_amount:
+          type: number
+          format: decimal
+          example: 150.00
+        discount:
+          type: number
+          format: decimal
+          example: 10.00
+        tax_amount:
+          type: number
+          format: decimal
+          example: 15.00
+        subtotal:
+          type: number
+          format: decimal
+          example: 125.00
+        status:
+          type: string
+          enum: [pending, completed, cancelled]
+          example: completed
+        user:
+          $ref: '#/components/schemas/User'
+        branch:
+          $ref: '#/components/schemas/Branch'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleItem'
+        created_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+        updated_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    SaleItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174007
+        product_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174003
+        quantity:
+          type: number
+          format: decimal
+          example: 2
+        unit_price:
+          type: number
+          format: decimal
+          example: 50.00
+        total_price:
+          type: number
+          format: decimal
+          example: 100.00
+        product:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            sku:
+              type: string
+            unit:
+              type: string
+
+    Supply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174008
+        product_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174003
+        supplier_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174009
+        quantity:
+          type: number
+          format: decimal
+          example: 100
+        unit_cost:
+          type: number
+          format: decimal
+          example: 25.00
+        total_cost:
+          type: number
+          format: decimal
+          example: 2500.00
+        received_date:
+          type: string
+          format: date
+          example: 2024-01-01
+        status:
+          type: string
+          enum: [pending, received, cancelled]
+          example: received
+        product:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            sku:
+              type: string
+        supplier:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            contact_email:
+              type: string
+              format: email
+        created_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+        updated_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174010
+        title:
+          type: string
+          example: Low Stock Alert
+        message:
+          type: string
+          example: Product "Premium Widget" is running low on stock
+        type:
+          type: string
+          enum: [info, warning, error, success]
+          example: warning
+        is_read:
+          type: boolean
+          example: false
+        data:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+        name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+        role:
+          type: string
+          example: manager
+        company_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174001
+        branch_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174002
+        avatar_url:
+          type: string
+          example: https://api.stockly.com/storage/avatars/user123.jpg
+        preferences:
+          $ref: '#/components/schemas/Preferences'
+        created_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+        updated_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    Preferences:
+      type: object
+      properties:
+        theme:
+          type: string
+          enum: [light, dark]
+          example: dark
+        language:
+          type: string
+          enum: [en, es, fr]
+          example: en
+        notifications:
+          type: boolean
+          example: true
+        timezone:
+          type: string
+          example: UTC
+
+    Setting:
+      type: object
+      properties:
+        key:
+          type: string
+          example: theme
+        value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+          example: dark
+        type:
+          type: string
+          enum: [string, number, boolean, json]
+          example: string
+        description:
+          type: string
+          example: Application theme preference
+        updated_at:
+          type: string
+          format: date-time
+          example: 2024-01-01T00:00:00Z
+
+    AvailableSetting:
+      type: object
+      properties:
+        key:
+          type: string
+          example: theme
+        type:
+          type: string
+          enum: [string, number, boolean, json]
+          example: string
+        description:
+          type: string
+          example: Application theme preference
+        default_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+          example: light
+
+    CreateProductRequest:
+      type: object
+      required:
+        - sku
+        - name
+        - unit
+      properties:
+        sku:
+          type: string
+          maxLength: 100
+          example: PROD-001
+        barcode:
+          type: string
+          maxLength: 100
+          example: 1234567890123
+        barcode_type:
+          type: string
+          enum: [Code128, EAN13, QR]
+          example: EAN13
+        name:
+          type: string
+          maxLength: 255
+          example: Premium Widget
+        description:
+          type: string
+          example: High-quality widget for professional use
+        unit:
+          type: string
+          maxLength: 50
+          example: piece
+        tax_category_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174004
+        is_active:
+          type: boolean
+          example: true
+
+    UpdateProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          maxLength: 100
+          example: PROD-001
+        barcode:
+          type: string
+          maxLength: 100
+          example: 1234567890123
+        barcode_type:
+          type: string
+          enum: [Code128, EAN13, QR]
+          example: EAN13
+        name:
+          type: string
+          maxLength: 255
+          example: Premium Widget
+        description:
+          type: string
+          example: High-quality widget for professional use
+        unit:
+          type: string
+          maxLength: 50
+          example: piece
+        tax_category_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174004
+        is_active:
+          type: boolean
+          example: true
+
+    CreateSaleRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required:
+              - product_id
+              - quantity
+              - unit_price
+              - total_price
+            properties:
+              product_id:
+                type: string
+                format: uuid
+                example: 123e4567-e89b-12d3-a456-426614174003
+              quantity:
+                type: number
+                format: decimal
+                minimum: 0.01
+                example: 2
+              unit_price:
+                type: number
+                format: decimal
+                minimum: 0
+                example: 50.00
+              total_price:
+                type: number
+                format: decimal
+                minimum: 0
+                example: 100.00
+        discount:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 10.00
+        tax_amount:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 15.00
+        status:
+          type: string
+          enum: [pending, completed, cancelled]
+          example: completed
+
+    CreateSupplyRequest:
+      type: object
+      required:
+        - product_id
+        - supplier_id
+        - quantity
+        - unit_cost
+        - received_date
+      properties:
+        product_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174003
+        supplier_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174009
+        quantity:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 100
+        unit_cost:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 25.00
+        received_date:
+          type: string
+          format: date
+          example: 2024-01-01
+        status:
+          type: string
+          enum: [pending, received, cancelled]
+          example: pending
+
+    UpdateSupplyRequest:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174003
+        supplier_id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174009
+        quantity:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 100
+        unit_cost:
+          type: number
+          format: decimal
+          minimum: 0
+          example: 25.00
+        received_date:
+          type: string
+          format: date
+          example: 2024-01-01
+        status:
+          type: string
+          enum: [pending, received, cancelled]
+          example: received
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+
+    ChangePasswordRequest:
+      type: object
+      required:
+        - current_password
+        - new_password
+        - new_password_confirmation
+      properties:
+        current_password:
+          type: string
+          format: password
+          example: currentpass123
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          example: newpass123
+        new_password_confirmation:
+          type: string
+          format: password
+          example: newpass123
+
+    UpdatePreferencesRequest:
+      type: object
+      properties:
+        theme:
+          type: string
+          enum: [light, dark]
+          example: dark
+        language:
+          type: string
+          enum: [en, es, fr]
+          example: en
+        notifications:
+          type: boolean
+          example: true
+        timezone:
+          type: string
+          example: UTC
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Error description
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            email: ["The email field is required."]
+            password: ["The password must be at least 8 characters."]
+
+  responses:
+    BadRequestError:
+      description: Bad Request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Bad Request
+            errors: {}
+
+    UnauthorizedError:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Unauthorized
+
+    ForbiddenError:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Forbidden
+
+    NotFoundError:
+      description: Not Found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Resource not found
+
+    ValidationError:
+      description: Validation Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            success: false
+            message: Validation failed
+            errors:
+              email: ["The email field is required."]
+              password: ["The password must be at least 8 characters."]
+
+tags:
+  - name: Authentication
+    description: User authentication and session management
+  - name: Products
+    description: Product catalog management
+  - name: Product Images
+    description: Product image management
+  - name: Sales
+    description: Sales transaction management
+  - name: Supplies
+    description: Supply and inventory management
+  - name: Branches
+    description: Branch management
+  - name: Notifications
+    description: Notification system
+  - name: Profile
+    description: User profile management
+  - name: Settings
+    description: User settings management

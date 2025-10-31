@@ -1,0 +1,20 @@
+
+   Symfony\Component\Routing\Exception\RouteNotFoundException 
+
+  Route [larecipe.index] not defined.
+
+  at vendor\laravel\framework\src\Illuminate\Routing\UrlGenerator.php:526
+    522▕             ! is_null($url = call_user_func($this->missingNamedRouteResolver, $name, $parameters, $absolute))) {
+    523▕             return $url;
+    524▕         }
+    525▕ 
+  ➜ 526▕         throw new RouteNotFoundException("Route [{$name}] not defined.");
+    527▕     }
+    528▕ 
+    529▕     /**
+    530▕      * Get the URL for a given route instance.
+
+  1   vendor\laravel\framework\src\Illuminate\Foundation\helpers.php:871
+      Illuminate\Routing\UrlGenerator::route("larecipe.index", [])
+  2   vendor\binarytorch\larecipe\src\DocumentationRepository.php:30
+
