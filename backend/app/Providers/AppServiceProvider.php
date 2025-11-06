@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,6 +31,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Force HTTPS for URLs when APP_URL uses HTTPS (e.g., ngrok)
+        if (str_starts_with(config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+        
         // Register global scopes for multi-tenancy
         Model::addGlobalScope(new CompanyScope);
         Model::addGlobalScope(new BranchScope);

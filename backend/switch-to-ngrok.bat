@@ -13,10 +13,26 @@ if "%NGROK_URL%"=="" (
 
 echo 📋 Found ngrok URL: %NGROK_URL%
 
+REM Ensure ngrok URL uses HTTPS (ngrok always provides HTTPS)
+echo %NGROK_URL% | findstr /C:"https://" >nul 2>&1
+if errorlevel 1 (
+    echo %NGROK_URL% | findstr /C:"http://" >nul 2>&1
+    if not errorlevel 1 (
+        REM Replace http:// with https://
+        set NGROK_URL=%NGROK_URL:http://=https://%
+    ) else (
+        REM Add https:// if no protocol
+        set NGROK_URL=https://%NGROK_URL%
+    )
+)
+
 REM Update .env file FIRST (before building assets)
 powershell -Command "(Get-Content .env) -replace '^APP_URL=.*', 'APP_URL=%NGROK_URL%' | Set-Content .env"
 
-REM Clear config cache to pick up new APP_URL
+REM Set ASSET_URL to match APP_URL for correct asset URLs (ensure HTTPS)
+powershell -Command "$content = Get-Content .env; if ($content -notmatch '^ASSET_URL=') { Add-Content .env \"ASSET_URL=%NGROK_URL%\" } else { (Get-Content .env) -replace '^ASSET_URL=.*', 'ASSET_URL=%NGROK_URL%' | Set-Content .env }"
+
+REM Clear config cache to pick up new APP_URL and ASSET_URL
 docker-compose exec -T app php artisan config:clear
 
 REM Stop Vite dev server (we'll use built assets for ngrok)

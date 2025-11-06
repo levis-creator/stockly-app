@@ -7,6 +7,8 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
+            // Ensure Vite dev server is accessible on network
+            detectTls: false,
         }),
         tailwindcss(),
     ],
@@ -20,8 +22,8 @@ export default defineConfig({
         host: '0.0.0.0',
         port: 5173,
         strictPort: true,
-        // HMR will work for both localhost and ngrok
-        // When accessing via ngrok, HMR may not work, but assets will load
+        // HMR will work for both localhost and network access
+        // When accessing via network IP, HMR host should be set via VITE_HMR_HOST env var
         hmr: {
             host: process.env.VITE_HMR_HOST || 'localhost',
             protocol: process.env.VITE_HMR_PROTOCOL || 'ws',

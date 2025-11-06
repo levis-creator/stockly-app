@@ -62,9 +62,18 @@ fi
 echo "🗄️ Running database migrations..."
 docker-compose exec -T app php artisan migrate --force
 
-# Run seeders
-echo "🌱 Running database seeders..."
-docker-compose exec -T app php artisan db:seed
+# Check if this is the first run (no users or permissions exist)
+echo "🔍 Checking if database needs seeding..."
+NEEDS_SEED=$(docker-compose exec -T app php artisan tinker --execute="echo (DB::table('users')->count() == 0 || DB::table('permissions')->count() == 0) ? 'true' : 'false';" 2>&1 | grep -E 'true|false' | head -1)
+
+if [ "$NEEDS_SEED" = "true" ]; then
+    echo "🌱 First run detected - Running database seeders..."
+    docker-compose exec -T app php artisan db:seed
+    echo "✅ Seeders completed successfully!"
+else
+    echo "✅ Database already seeded - Skipping seeders"
+    echo "💡 To re-seed, run: docker-compose exec app php artisan db:seed"
+fi
 
 # Create storage symlink
 echo "🔗 Creating storage symlink..."

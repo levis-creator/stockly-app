@@ -1,4 +1,5 @@
 @echo off
+setlocal enabledelayedexpansion
 echo 🐳 Setting up Stockly backend with Docker...
 
 REM Check if Docker is installed
@@ -70,9 +71,30 @@ REM Run migrations
 echo 🗄️ Running database migrations...
 docker-compose exec -T app php artisan migrate --force
 
-REM Run seeders
-echo 🌱 Running database seeders...
-docker-compose exec -T app php artisan db:seed
+REM Check if this is the first run (no users or permissions exist)
+echo 🔍 Checking if database needs seeding...
+docker-compose exec -T app php artisan tinker --execute="\$userCount = DB::table('users')->count(); \$permCount = DB::table('permissions')->count(); if (\$userCount == 0 || \$permCount == 0) { echo 'true'; } else { echo 'false'; }" > temp_seed_check.txt 2>&1
+set NEEDS_SEED=
+for /f "tokens=*" %%i in (temp_seed_check.txt) do (
+    echo %%i | findstr /C:"true" >nul 2>&1
+    if !errorlevel! equ 0 set NEEDS_SEED=true
+    echo %%i | findstr /C:"false" >nul 2>&1
+    if !errorlevel! equ 0 set NEEDS_SEED=false
+)
+del temp_seed_check.txt
+
+if "!NEEDS_SEED!"=="true" (
+    echo 🌱 First run detected - Running database seeders...
+    docker-compose exec -T app php artisan db:seed
+    echo ✅ Seeders completed successfully!
+) else if "!NEEDS_SEED!"=="false" (
+    echo ✅ Database already seeded - Skipping seeders
+    echo 💡 To re-seed, run: docker-compose exec app php artisan db:seed
+) else (
+    echo ⚠️ Could not determine seeding status - Running seeders anyway...
+    docker-compose exec -T app php artisan db:seed
+    echo ✅ Seeders completed!
+)
 
 REM Create storage symlink
 echo 🔗 Creating storage symlink...
