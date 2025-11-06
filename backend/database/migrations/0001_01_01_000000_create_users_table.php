@@ -25,8 +25,7 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
             
-            $table->foreign('company_id')->references('id')->on('companies')->onDelete('cascade');
-            $table->foreign('branch_id')->references('id')->on('branches')->onDelete('set null');
+            // Foreign keys will be added in a later migration after companies and branches tables exist
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
